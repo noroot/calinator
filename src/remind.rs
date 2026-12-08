@@ -105,8 +105,11 @@ pub fn check(store: &Store, notifier: &Notifier, now: DateTime<Utc>) -> Result<u
     if !s.notifications {
         return Ok(0);
     }
-    let on: Vec<String> = store.calendars().map_err(|e| e.to_string())?.into_iter().filter(|c| c.enabled).map(|c| c.id).collect();
-    let events: Vec<Event> = store.events().map_err(|e| e.to_string())?.into_iter().filter(|e| on.contains(&e.calendar)).collect();
+    let cals = store.calendars().map_err(|e| e.to_string())?;
+    let on: Vec<&str> = cals.iter().filter(|c| c.enabled).map(|c| c.id.as_str()).collect();
+    // Hidden repeating events (`hide_repeating`) don't remind either.
+    let all = s.without_hidden(store.events().map_err(|e| e.to_string())?, &cals);
+    let events: Vec<Event> = all.into_iter().filter(|e| on.contains(&e.calendar.as_str())).collect();
     let snoozes = store.snoozes().map_err(|e| e.to_string())?;
     let mut shown = 0;
     for d in due(&events, &snoozes, &s, now) {
